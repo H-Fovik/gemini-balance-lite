@@ -243,12 +243,20 @@ const adjustProps = (schemaPart) => {
     if (schemaPart.type === "object" && schemaPart.properties && schemaPart.additionalProperties === false) {
       delete schemaPart.additionalProperties;
     }
+    // 删除 $schema 字段，Gemini API 不支持
+    if (schemaPart.$schema) {
+      delete schemaPart.$schema;
+    }
     Object.values(schemaPart).forEach(adjustProps);
   }
 };
 const adjustSchema = (schema) => {
   const obj = schema[schema.type];
   delete obj.strict;
+  // 删除顶层的 $schema 字段
+  if (schema.$schema) {
+    delete schema.$schema;
+  }
   return adjustProps(schema);
 };
 
