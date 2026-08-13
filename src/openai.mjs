@@ -383,7 +383,7 @@ const transformFnResponse = ({ content, tool_call_id, name: fnName }, parts) => 
   if (!name) {
     throw new HttpError("Unknown tool_call_id: " + lookupKey, 400);
   }
-  if (parts[i]) {
+  if (parts[i]?.functionResponse) {
     throw new HttpError("Duplicated tool_call_id: " + lookupKey, 400);
   }
   parts[i] = {
