@@ -352,7 +352,7 @@ const parseImg = async (url) => {
   };
 };
 
-const transformFnResponse = ({ content, tool_call_id }, parts) => {
+const transformFnResponse = ({ content, tool_call_id, name: fnName }, parts) => {
   if (!parts.calls) {
     throw new HttpError("No function calls found in the previous message", 400);
   }
@@ -367,19 +367,28 @@ const transformFnResponse = ({ content, tool_call_id }, parts) => {
   if (typeof response !== "object" || response === null || Array.isArray(response)) {
     response = { result: response };
   }
-  if (!tool_call_id) {
-    throw new HttpError("tool_call_id not specified", 400);
+  // 旧版 OpenAI role: "function" 使用 name 而非 tool_call_id 来匹配函数调用
+  let lookupKey = tool_call_id;
+  if (!lookupKey && fnName) {
+    lookupKey = Object.keys(parts.calls).find(
+      id => parts.calls[id].name === fnName && !parts[parts.calls[id].i]
+    );
   }
-  const { i, name } = parts.calls[tool_call_id] ?? {};
+  if (!lookupKey) {
+    throw new HttpError(tool_call_id
+      ? "tool_call_id not specified"
+      : "Function name not found or already responded: " + (fnName || "unknown"), 400);
+  }
+  const { i, name } = parts.calls[lookupKey] ?? {};
   if (!name) {
-    throw new HttpError("Unknown tool_call_id: " + tool_call_id, 400);
+    throw new HttpError("Unknown tool_call_id: " + lookupKey, 400);
   }
   if (parts[i]) {
-    throw new HttpError("Duplicated tool_call_id: " + tool_call_id, 400);
+    throw new HttpError("Duplicated tool_call_id: " + lookupKey, 400);
   }
   parts[i] = {
     functionResponse: {
-      id: tool_call_id.startsWith("call_") ? null : tool_call_id,
+      id: lookupKey.startsWith("call_") ? null : lookupKey,
       name,
       response,
     }
@@ -459,6 +468,7 @@ const transformMessages = async (messages) => {
       case "system":
         system_instruction = { parts: await transformMsg(item) };
         continue;
+      case "function":
       case "tool":
         // eslint-disable-next-line no-case-declarations
         let { role, parts } = contents[contents.length - 1] ?? {};
