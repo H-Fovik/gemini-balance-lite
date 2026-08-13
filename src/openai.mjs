@@ -469,19 +469,26 @@ const transformMessages = async (messages) => {
         system_instruction = { parts: await transformMsg(item) };
         continue;
       case "function":
-      case "tool":
+      case "tool": {
+        // Gemini 不支持 role: "function"，统一用 "user" 承载 functionResponse
         // eslint-disable-next-line no-case-declarations
-        let { role, parts } = contents[contents.length - 1] ?? {};
-        if (role !== "function") {
-          const calls = parts?.calls;
+        const lastContent = contents[contents.length - 1];
+        let parts;
+        if (lastContent?.parts?.calls) {
+          // 上一个 content 已是为 function response 创建的，直接追加
+          parts = lastContent.parts;
+        } else {
+          // 新建一个 content 来承载 functionResponse
+          const calls = lastContent?.parts?.calls;
+          if (!calls) {
+            throw new HttpError("No function calls found in the previous message", 400);
+          }
           parts = []; parts.calls = calls;
-          contents.push({
-            role: "function", // ignored
-            parts
-          });
+          contents.push({ role: "user", parts });
         }
         transformFnResponse(item, parts);
         continue;
+      }
       case "assistant":
         item.role = "model";
         break;
