@@ -240,7 +240,8 @@ const adjustProps = (schemaPart) => {
   if (Array.isArray(schemaPart)) {
     schemaPart.forEach(adjustProps);
   } else {
-    if (schemaPart.type === "object" && schemaPart.properties && schemaPart.additionalProperties === false) {
+    // Gemini API 不支持 additionalProperties，无条件删除
+    if (schemaPart.additionalProperties !== undefined) {
       delete schemaPart.additionalProperties;
     }
     // 删除 $schema 字段，Gemini API 不支持
