@@ -360,8 +360,9 @@ const transformFnResponse = ({ content, tool_call_id }, parts) => {
   try {
     response = JSON.parse(content);
   } catch (err) {
-    console.error("Error parsing function response content:", err);
-    throw new HttpError("Invalid function response: " + content, 400);
+    // 工具调用失败时 CherryStudio 可能返回纯文本错误信息而非 JSON
+    console.warn("Function response is not valid JSON, wrapping as text:", err.message);
+    response = { result: content };
   }
   if (typeof response !== "object" || response === null || Array.isArray(response)) {
     response = { result: response };
